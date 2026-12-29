@@ -12,7 +12,7 @@ export async function identifySkills(title: string, allowed: string[]): Promise<
         model: MODEL,
         input:
             "Choose the skills needed to complete this software task. " +
-            "Choose at least one, and only those clearly needed.n" +
+            "Choose at least one, and only those clearly needed.\n" +
             "Task title: " + JSON.stringify(title),
         response_format: {
             type: "text",

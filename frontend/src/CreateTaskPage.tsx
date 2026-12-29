@@ -54,7 +54,7 @@ export default function CreateTaskPage() {
         }}
       >
         <NewTask task={task} number="1" allSkills={allSkills} onChange={setTask} />
-        <button type="submit" disabled={saving}>Save</button>
+        <button type="submit" disabled={saving}>(saving ? "Saving..." : "Save")</button>
       </form>
     </main>
   );

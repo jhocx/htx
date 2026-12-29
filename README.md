@@ -1,5 +1,8 @@
 # Task Assignment App
 
+A single page application (SPA) for creating tasks and subtasks, tracking their statuses and assigning them to developers with required skills.
+Built with PostgreSQL, Express, React and TypeScript.
+
 ## Set Up
 
 Task 5 needs a Gemini API key. Add it to `backend/env` as `GEMINI_API_KEY`.
@@ -12,8 +15,8 @@ The backend APIs run on http://localhost:3000.
 | --- | --- | --- |
 | GET /skills | List skills and all their relevant properties | |
 | GET /developers | List developers and all their relevant properties | |
-| GET /tasks | List tasks with skills, status and assignee | |
-| POST /tasks | Create a task | { "title": "Build login page", "skills": ["Frontend"] } |
+| GET /tasks | List tasks with skills, status, assignee and parent task | |
+| POST /tasks | Create a task with optional nested subtasks. Skills are identified by LLM if left empty. | `{ "title": "Build login page", "skills": ["Frontend"], "subtasks": [{ "title": "Add username box" }] }` |
 | PATCH /tasks/:id | Change a task's status, assignee or both. A null assignee unassigns the task. | { "status": "Done", "assignee_name": "Alice" } |
 
 ## Dependencies
@@ -24,9 +27,9 @@ The backend APIs run on http://localhost:3000.
 | --- | --- |
 | `express` | Handles routing and JSON requests. It is small which suits our API with 5 endpoints |
 | `pg` | Connect to PostgreSQL. I wrote plain SQL instead of using an ORM as there are only a few queries. Queries use parameters to prevent SQL injection. |
+| `@google/genai` | Gemini LLM provider, recommended for use in Task 5. |
 | `typescript`, `@types/*` (dev) | TypeScript is required by the task. |
 | `tsx` (dev) | Runs the backend without a separate build step. |
-| `@google/genai` | Gemini LLM provider, recommended for use in Task 5. |
 
 ### Frontend
 
@@ -44,9 +47,8 @@ I did not include state management and UI component library as React's built-in 
 ## Assumptions
 
 1. Developer name is unique. In the case 2 developers have the same name, they can be mandated to devise a way to differentiate their names e.g. 'Aaron Tan JW' and 'Aaron Tan JJ' or 'Aaron Tan 1' and 'Aaron Tan 2'
-2. A task can have no skills required, and anybody can be assigned to it.
-3. New tasks start as 'To-do' and unassigned. They can be assigned in Task List page.
-4. A parent task and its subtasks can require different skills, as each can be assigned to a different developer.
+2. New tasks start as 'To-do' and unassigned. They can be assigned in Task List page.
+3. A parent task and its subtasks can require different skills, as each can be assigned to a different developer.
 
 ## Design decisions
 
@@ -73,4 +75,4 @@ Frontend also shows only developers who have every skill a task requires, even i
 
 ## Known limitations
 
-1. A subtask can be changed reopened after its parent have already been set to Done. 
+1. A subtask's status can be reopened from Done after its parent have already been set to Done. 
