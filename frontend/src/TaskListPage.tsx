@@ -8,6 +8,7 @@ type Task = {
   status: string;
   assignee_name: string | null;
   skills: Skill[];
+  parent_task_id: number | null;
 };
 
 const STATUSES = ["To-do", "In Progress", "Done"];
@@ -17,6 +18,16 @@ function canDo(developer: Developer, task: Task) {
   return task.skills.every((task_skill) =>
     developer.skills.some((developer_skill) => developer_skill.id === task_skill.id)
   );
+}
+
+// Task 4: Displays a task's subtask under it
+function withSubtasks(
+  tasks: Task[],
+  parentId: number | null = null,
+  depth = 0
+): {task: Task; depth: number} [] {
+  return tasks.filter((task) => task.parent_task_id === parentId)
+  .flatMap((task) => [{task, depth}, ...withSubtasks(tasks, task.id, depth + 1)]);
 }
 
 export default function TaskListPage() {
@@ -70,9 +81,9 @@ export default function TaskListPage() {
           </tr>
         </thead>
         <tbody>
-          {tasks.map((task) => (
+          {withSubtasks(tasks).map(({task, depth}) => (
             <tr key={task.id}>
-              <td>{task.title}</td>
+              <td style={{paddingLeft: depth * 24}}>{task.title}</td>
               <td>{task.skills.map((skill) => skill.name).join(", ")}</td>
               <td>
                 <select

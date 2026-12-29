@@ -9,10 +9,11 @@ CREATE TABLE skills (
 );
 
 CREATE TABLE tasks (
-    id          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    title       TEXT NOT NULL,
-    assignee_id INT REFERENCES developers(id),
-    status      TEXT NOT NULL CHECK (status IN ('To-do', 'In Progress', 'Done'))
+    id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title           TEXT NOT NULL,
+    assignee_id     INT REFERENCES developers(id),
+    status          TEXT NOT NULL CHECK (status IN ('To-do', 'In Progress', 'Done')),
+    parent_task_id  INT REFERENCES tasks(id)
 );
 
 CREATE TABLE developers_skills (

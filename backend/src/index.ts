@@ -30,7 +30,7 @@ app.get("/developers", async (_req, res) => {
 
 app.get("/tasks", async (_req, res) => {
     const result = await pool.query(`
-        SELECT t.id, t.title, d.id AS assignee_id, d.name AS assignee_name, t.status, 
+        SELECT t.id, t.title, d.id AS assignee_id, d.name AS assignee_name, t.status, t.parent_task_id,
             COALESCE (
                 json_agg(json_build_object('id', s.id, 'name', s.name) ORDER BY s.name)
                     FILTER (WHERE s.id IS NOT NULL),
@@ -127,6 +127,19 @@ app.patch("/tasks/:id", async (req, res) => {
     if (status !== undefined && !["To-do", "In Progress", "Done"].includes(status)) {
         res.status(400).json({error: "Status must be one of 'To-do', 'In Progress', 'Done'."});
         return;
+    }
+
+    // Task 4: A task can only be "Done" if all its subtasks are "Done"
+    if (status === "Done") {
+        const undone_tasks = await pool.query(
+            "SELECT title FROM tasks WHERE parent_task_id = $1 AND status != 'Done' ORDER BY id", [taskId]
+        );
+
+        if (undone_tasks.rows.length > 0) {
+            const undone_task_titles = undone_tasks.rows.map((undone_task) => undone_task.title).join(", ");
+            res.status(400).json({error: "The task has unfinished subtasks: " + undone_task_titles});
+            return;
+        }
     }
 
     // Validate assignee_name if present
