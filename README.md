@@ -75,4 +75,4 @@ Frontend also shows only developers who have every skill a task requires, even i
 
 ## Known limitations
 
-1. A subtask's status can be reopened from Done after its parent have already been set to Done. 
+1. A subtask's status can be reopened from Done after its parent has already been set to Done. 
