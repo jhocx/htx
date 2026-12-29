@@ -45,6 +45,7 @@ I did not include state management and UI component library as React's built-in 
 1. Developer name is unique. In the case 2 developers have the same name, they can be mandated to devise a way to differentiate their names e.g. 'Aaron Tan JW' and 'Aaron Tan JJ' or 'Aaron Tan 1' and 'Aaron Tan 2'
 2. A task can have no skills required, and anybody can be assigned to it.
 3. New tasks start as 'To-do' and unassigned. They can be assigned in Task List page.
+4. A parent task and its subtasks can require different skills, as each can be assigned to a different developer.
 
 ## Design decisions
 
@@ -69,3 +70,6 @@ I did not include state management and UI component library as React's built-in 
 Backend API enforces that an assignee has every skill a task requires.\
 Frontend also shows only developers who have every skill a task requires, even if it is not strictly necessary. This is for a better user experience on the frontend.
 
+## Known limitations
+
+1. A subtask can be changed reopened after its parent have already been set to Done. 

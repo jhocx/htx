@@ -1,73 +1,53 @@
-import {useEffect, useState} from "react";
-import {useNavigate} from "react-router";
-import {getJson, type Skill} from "./api";
+import {emptyTask, type Skill, type TaskDraft} from "./api";
 
-export default function NewTask() {
-  const navigate = useNavigate();
-  // The title typed so far
-  const [title, setTitle] = useState("");
-  // The skills retrieved
-  const [skills, setSkills] = useState<Skill[]>([]);
-  // The selected skills
-  const [selected, setSelected] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  // True while request is being sent
-  const [saving, setSaving] = useState(false);
+type Props = {
+  task: TaskDraft;
+  // Task number for display only
+  number: string;
+  allSkills: Skill[];
+  onChange: (task: TaskDraft) => void;
+  onRemove?: () => void;
+};
 
-  // Runs when the page opens and load everything once
-  // Call the API to retrieve skills for the checkboxes
-  useEffect(() => {
-    getJson<Skill[]>("/api/skills")
-      .then(setSkills)
-      .catch(() => setError("Could not load skills. Check if the backend is running."));
-  }, []);
-
-  // Tick or untick a skill
+export default function NewTask({task, number, allSkills, onChange, onRemove}: Props) {
+  // Adds or remove a skill name
   function toggleSkill(name: string) {
-    setSelected((current) =>
-      current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
-    );
+    const skills = task.skills.includes(name)
+      ? task.skills.filter((item) => item !== name)
+      : [...task.skills, name];
+    onChange({...task, skills});
   }
 
-  // Calls the API to create task
-  async function createTask() {
-    setError("");
-    setSaving(true);
-    try {
-      const response = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, skills: selected }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.error ?? "Could not create the task. Check if the backend is running.");
-      }
-      navigate("/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the task.");
-      setSaving(false);
-    }
+  // Swaps in the updated version of one subtask and keeps the rest
+  function changeSubtask(changed: TaskDraft) {
+    const subtasks = task.subtasks.map((item) => (item.key === changed.key ? changed : item));
+    onChange({...task, subtasks});
+  }
+
+  // Keeps every subtask except the one with this key
+  function removeSubtask(key: string) {
+    onChange({...task, subtasks: task.subtasks.filter((item) => item.key !== key)});
   }
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        createTask();
-      }}
-    >
-      {error && <p role="alert">{error}</p>}
-  <label htmlFor="title">Title</label>
-  <input id="title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} required />
-
+    <div className="new-task">
+      <h2>New task {number}</h2>
+      <label>
+        Title
+        <input
+          type="text"
+          value={task.title}
+          onChange={(e) => onChange({ ...task, title: e.target.value })}
+          required
+        />
+      </label>
   <fieldset>
     <legend>Skills required</legend>
-    {skills.map((skill) => (
+    {allSkills.map((skill) => (
       <label key={skill.id}>
         <input
           type="checkbox"
-          checked={selected.includes(skill.name)}
+          checked={task.skills.includes(skill.name)}
           onChange={() => toggleSkill(skill.name)}
         />
         {skill.name}
@@ -75,7 +55,33 @@ export default function NewTask() {
     ))}
   </fieldset>
 
-  <button type="submit" disabled={saving}>Save</button>
-</form>
+  <div>
+    <button
+      type="button"
+      onClick={() => onChange({...task, subtasks: [...task.subtasks, emptyTask()]})}
+    >
+      Add subtask
+    </button>
+    {onRemove && (
+      <button type="button" onClick={onRemove}>
+        Remove subtask
+      </button>
+    )}
+  </div>
+
+  {/* Each subtask is another NewTask, indented */}
+  <div className="subtasks">
+    {task.subtasks.map((subtask, index) => (
+      <NewTask
+        key={subtask.key}
+        task={subtask}
+        number={number + "." + (index + 1)}
+        allSkills={allSkills}
+        onChange={changeSubtask}
+        onRemove={() => removeSubtask(subtask.key)}
+      />
+    ))}
+  </div>
+</div>
   );
 }

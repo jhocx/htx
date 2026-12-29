@@ -51,7 +51,13 @@ nav a.active {
 form {
   display: grid;
   gap: 12px;
-  max-width: 480px;
+  max-width: 720px;
+}
+
+fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
 }
 
 fieldset label {
@@ -61,4 +67,35 @@ fieldset label {
 
 input[type="text"] {
   padding: 8px;
+}
+
+.new-task {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.new-task input[type="text"] {
+  margin-left: 8px;
+}
+
+.new-task j2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.new-task button + button {
+  margin-left: 8px;
+}
+
+.subtasks {
+  display: grid;
+  gap: 16px;
+  margin-left: 16px;
+}
+
+.subtasks:empty {
+  display: none;
 }

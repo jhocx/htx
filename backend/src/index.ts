@@ -1,10 +1,77 @@
 import express from "express";
-import { Pool } from "pg";
+import {Pool, type PoolClient} from "pg";
 
 const app = express();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 app.use(express.json());
+
+type NewTask = {title: string; skills?: string[]; subtasks?: NewTask[]};
+
+class BadRequestError extends Error {}
+
+// Returns an error message if the task or any of its subtasks is invalid
+function validateTask(task: any): string | null {
+    const {title, skills = [], subtasks = []} = task ?? {};
+
+    // Validate title
+    if (typeof title !== "string" || title.trim() === "") return "Title is required.";
+
+    // Validate skills 
+    if (!Array.isArray(skills) || !skills.every((name) => typeof name === "string")) return "Skills must be a list of skills.";
+
+    // Validate subtasks
+    if (!Array.isArray(subtasks)) return "Subtasks must be a list of tasks.";
+
+    for (const subtask of subtasks) {
+        const error = validateTask(subtask);
+        if (error !== null) return error;
+    }
+    return null;
+}
+
+// Saves a task, then each of its subtasks with this task as the parent
+async function insertTask(client: PoolClient, task: NewTask, parent_task_id: number | null): Promise<object> {
+    // Obtain skill_names from request with duplicates removed
+    const skill_names = [...new Set(task.skills ?? [])];
+
+    // Match skill_names in request with what is in skill table
+    const found = await client.query(
+        "SELECT id, name FROM skills WHERE name = ANY($1::text[]) ORDER BY name",
+        [skill_names]
+    );
+
+    
+    const unknown = skill_names.filter((skill_name) => !found.rows.some((skill) => skill.name === skill_name));
+    if (unknown.length > 0) {
+        throw new BadRequestError("Unknown skills: " + unknown.join(", "));
+    }
+
+    // Save the task
+    const result = await client.query(
+        `INSERT INTO tasks (title, status, parent_task_id)
+        VALUES ($1, 'To-do', $2)
+        RETURNING id, title, status, assignee_id, parent_task_id`,
+        [task.title.trim(), parent_task_id]
+    );
+
+    const saved = result.rows[0];
+
+    // Insert into tasks_skills the all the skills for each task
+    // Map pulls out the skill ids and unnest turns the lists into rows.
+    await client.query(
+        `INSERT INTO tasks_skills (task_id, skill_id)
+        SELECT $1::int, unnest($2::int[])`,
+        [saved.id, found.rows.map((skill) => skill.id)]
+    );
+
+    // Save the subtasks in the same way
+    const subtasks: object[] = [];
+    for (const subtask of task.subtasks ?? []) {
+        subtasks.push(await insertTask(client, subtask, saved.id));
+    }
+    return {...saved, skills: found.rows, subtasks};
+}
 
 app.get("/skills", async (_req, res) => {
     const result = await pool.query("SELECT id, name FROM skills ORDER BY name");
@@ -47,65 +114,29 @@ app.get("/tasks", async (_req, res) => {
 });
 
 app.post("/tasks", async (req, res) => {
-    const {title, skills = []} = req.body ?? {};
-
-    // Validate title
-    if (typeof title !== "string" || title.trim() === "") {
-        res.status(400).json({error: "Title is required."});
+    const task_error = validateTask(req.body);
+    if (task_error !== null) {
+        res.status(400).json({error: task_error});
         return;
     }
-
-    // Validate skills
-    if (!Array.isArray(skills) || !skills.every((name) => typeof name === "string")) {
-        res.status(400).json({error: "Skills must be a list of skills."});
-        return;
-    }
-
-    // Obtain skill_names from request with duplicates removed
-    const skill_names: string[] = [...new Set<string>(skills)];
-    
-    // Match skill_names in request with what is in skill table
-    const found = await pool.query(
-        "SELECT id, name FROM skills where name = ANY($1::text[]) ORDER BY name",
-        [skill_names]
-    );
-
-    const unknown = skill_names.filter((skill_name) => !found.rows.some((skill) => skill.name === skill_name));
-    if (unknown.length > 0) {
-        res.status(400).json({error: `Unknown skills: ${unknown.join(", ")}`});
-        return;
-    }
-
     const client = await pool.connect();
     try {
         await client.query("BEGIN");
-
-        const result = await client.query(
-            `INSERT INTO tasks (title, status) 
-            VALUES ($1, 'To-do')
-            RETURNING id, title, status, assignee_id`,
-            [title.trim()]
-        );
-
-        const task = result.rows[0];
-
-        // Insert into tasks_skills the all the skills for each task
-        // Map pulls out the skill ids and unnest turns the lists into rows.
-        await client.query(
-            `INSERT INTO tasks_skills (task_id, skill_id)
-            SELECT $1::int, unnest($2::int[])`,
-            [task.id, found.rows.map((skill) => skill.id)]
-        );
-
+        const created = await insertTask(client, req.body, null);
         await client.query("COMMIT");
-        res.status(201).json({...task, skills: found.rows});
+        res.status(201).json(created);
     } catch (error) {
         await client.query("ROLLBACK");
+        if (error instanceof BadRequestError) {
+            res.status(400).json({error: error.message});
+            return;
+        }
         throw error;
     } finally {
         client.release();
     }
 });
+
 
 app.patch("/tasks/:id", async (req, res) => {
     const taskId = Number(req.params.id);
