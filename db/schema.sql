@@ -1,6 +1,6 @@
 CREATE TABLE developers (
     id          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name        TEXT NOT NULL
+    name        TEXT NOT NULL UNIQUE
 );
 
 CREATE TABLE skills (

@@ -1,0 +1,203 @@
+import express from "express";
+import { Pool } from "pg";
+
+const app = express();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+app.use(express.json());
+
+app.get("/skills", async (_req, res) => {
+    const result = await pool.query("SELECT id, name FROM skills ORDER BY name");
+    res.json(result.rows);
+});
+
+app.get("/developers", async (_req, res) => {
+    const result = await pool.query(`
+        SELECT d.id, d.name, 
+            COALESCE (
+                json_agg(json_build_object('id', s.id, 'name', s.name) ORDER BY s.name)
+                    FILTER (WHERE s.id IS NOT NULL),
+                '[]'
+            ) AS skills
+        FROM developers d
+        LEFT JOIN developers_skills ds ON d.id = ds.developer_id
+        LEFT JOIN skills s ON s.id = ds.skill_id
+        GROUP BY d.id
+        ORDER BY d.name
+        `);
+    res.json(result.rows);
+});
+
+app.get("/tasks", async (_req, res) => {
+    const result = await pool.query(`
+        SELECT t.id, t.title, d.id AS assignee_id, d.name AS assignee_name, t.status, 
+            COALESCE (
+                json_agg(json_build_object('id', s.id, 'name', s.name) ORDER BY s.name)
+                    FILTER (WHERE s.id IS NOT NULL),
+                '[]'
+            ) AS skills
+        FROM tasks t
+        LEFT JOIN developers d ON t.assignee_id = d.id 
+        LEFT JOIN tasks_skills ts ON t.id = ts.task_id 
+        LEFT JOIN skills s ON s.id = ts.skill_id
+        GROUP BY t.id, d.id
+        ORDER BY t.title, t.id
+        `);
+    res.json(result.rows);
+});
+
+app.post("/tasks", async (req, res) => {
+    const {title, skills = []} = req.body ?? {};
+
+    // Validate title
+    if (typeof title !== "string" || title.trim() === "") {
+        res.status(400).json({error: "Title is required."});
+        return;
+    }
+
+    // Validate skills
+    if (!Array.isArray(skills) || !skills.every((name) => typeof name === "string")) {
+        res.status(400).json({error: "Skills must be a list of skills."});
+        return;
+    }
+
+    // Obtain skill_names from request with duplicates removed
+    const skill_names: string[] = [...new Set<string>(skills)];
+    
+    // Match skill_names in request with what is in skill table
+    const found = await pool.query(
+        "SELECT id, name FROM skills where name = ANY($1::text[]) ORDER BY name",
+        [skill_names]
+    );
+
+    const unknown = skill_names.filter((skill_name) => !found.rows.some((skill) => skill.name === skill_name));
+    if (unknown.length > 0) {
+        res.status(400).json({error: `Unknown skills: ${unknown.join(", ")}`});
+        return;
+    }
+
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+
+        const result = await client.query(
+            `INSERT INTO tasks (title, status) 
+            VALUES ($1, 'To-do')
+            RETURNING id, title, status, assignee_id`,
+            [title.trim()]
+        );
+
+        const task = result.rows[0];
+
+        // Insert into tasks_skills the all the skills for each task
+        // Map pulls out the skill ids and unnest turns the lists into rows.
+        await client.query(
+            `INSERT INTO tasks_skills (task_id, skill_id)
+            SELECT $1::int, unnest($2::int[])`,
+            [task.id, found.rows.map((skill) => skill.id)]
+        );
+
+        await client.query("COMMIT");
+        res.status(201).json({...task, skills: found.rows});
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
+});
+
+app.patch("/tasks/:id", async (req, res) => {
+    const taskId = Number(req.params.id);
+    const {status, assignee_name} = req.body ?? {};
+
+    // Validate taskId
+    if (!Number.isInteger(taskId)) {
+        res.status(400).json({error: "Task id must be a number."});
+        return;
+    }
+
+    if (status === undefined && assignee_name === undefined) {
+        res.status(400).json({error: "Status or assignee or both is required."});
+        return;        
+    }
+
+    // Validate status
+    if (status !== undefined && !["To-do", "In Progress", "Done"].includes(status)) {
+        res.status(400).json({error: "Status must be one of 'To-do', 'In Progress', 'Done'."});
+        return;
+    }
+
+    // Validate assignee_name
+    if (assignee_name !== undefined && assignee_name !== null && typeof assignee_name !== "string") {
+        res.status(400).json({error: "Assignee must be null or a name."});
+        return;
+    }
+
+    // Check the task exists
+    const task = await pool.query(
+        "SELECT id FROM tasks WHERE id = $1", [taskId]
+    );
+    if (task.rows.length === 0) {
+        res.status(404).json({error: "Task not found."});
+        return;
+    }
+
+    let assignee_id: number | null = null; 
+
+    if (typeof assignee_name === "string") {
+        // Check the developer exists
+        const developer = await pool.query(
+            "SELECT id from developers WHERE name = $1", [assignee_name]
+        );
+        if (developer.rows.length === 0) {
+            res.status(404).json({error: "Assignee not found."});
+            return;
+        }
+        assignee_id = developer.rows[0].id;
+
+        // Get developer skills
+        const developer_skills = await pool.query(
+            "SELECT skill_id FROM developers_skills WHERE developer_id = $1", [assignee_id]
+        );
+
+        const developer_skill_ids = developer_skills.rows.map((row) => row.skill_id);
+
+        // Get task skills
+        const task_skills = await pool.query(
+            `SELECT s.id, s.name 
+            FROM tasks_skills ts JOIN skills s on ts.skill_id = s.id 
+            WHERE ts.task_id = $1`, [taskId]
+        );
+
+        const missing = task_skills.rows.filter((skill) => !developer_skill_ids.includes(skill.id));
+        
+        if (missing.length > 0) {
+            const missing_names = missing.map((skill) => skill.name).join(", ");
+            res.status(400).json({error: `Assignee is missing skills: ${missing_names}.`});
+            return;
+        }
+    }
+
+    if (assignee_name === undefined) {
+        const result = await pool.query(
+            `UPDATE tasks SET status = $1 
+            WHERE id = $2
+            RETURNING id, title, assignee_id, status`, 
+            [status, taskId]
+        );
+        res.json(result.rows[0]);
+    } else {
+        const result = await pool.query(
+            `UPDATE tasks SET status = COALESCE($1, status), assignee_id = $2
+            WHERE id = $3
+            RETURNING id, title, assignee_id, status`, 
+            [status, assignee_id, taskId]
+        );
+        res.json(result.rows[0]);
+    }
+});
+
+app.listen(3000, () => {
+    console.log("API running ON http://localhost:3000");
+});
