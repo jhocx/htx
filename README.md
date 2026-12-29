@@ -2,7 +2,7 @@
 
 ## Set Up
 
-~
+Task 5 needs a Gemini API key. Add it to `backend/env` as `GEMINI_API_KEY`.
 
 ## API
 
@@ -26,6 +26,7 @@ The backend APIs run on http://localhost:3000.
 | `pg` | Connect to PostgreSQL. I wrote plain SQL instead of using an ORM as there are only a few queries. Queries use parameters to prevent SQL injection. |
 | `typescript`, `@types/*` (dev) | TypeScript is required by the task. |
 | `tsx` (dev) | Runs the backend without a separate build step. |
+| `@google/genai` | Gemini LLM provider, recommended for use in Task 5. |
 
 ### Frontend
 

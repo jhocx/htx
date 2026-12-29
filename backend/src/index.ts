@@ -1,5 +1,6 @@
 import express from "express";
 import {Pool, type PoolClient} from "pg";
+import {identifySkills} from "./llm";
 
 const app = express();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -28,6 +29,21 @@ function validateTask(task: any): string | null {
         if (error !== null) return error;
     }
     return null;
+}
+
+// Task 5: Calls LLM for any task without skills picked
+async function askLLM(task: NewTask, allowed_skills: string[]): Promise<NewTask> {
+    let skills = task.skills ?? [];
+    if (skills.length === 0) {
+        skills = await identifySkills(task.title.trim(), allowed_skills);
+    }
+
+    const subtasks: NewTask[] = [];
+    for (const subtask of task.subtasks ?? []) {
+        subtasks.push(await askLLM(subtask, allowed_skills));
+    }
+
+    return {title: task.title, skills, subtasks}
 }
 
 // Saves a task, then each of its subtasks with this task as the parent
@@ -119,10 +135,20 @@ app.post("/tasks", async (req, res) => {
         res.status(400).json({error: task_error});
         return;
     }
+    // Task 5
+    const skills = await pool.query("SELECT name FROM skills ORDER BY name");
+    let task: NewTask;
+    try {
+        task = await askLLM(req.body, skills.rows.map((skill) => skill.name));
+    } catch (error) {
+        console.error(error);
+        res.status(502).json({error: "Could not ask LLM. Choose skills manually or try again."})
+        return;
+    }
     const client = await pool.connect();
     try {
         await client.query("BEGIN");
-        const created = await insertTask(client, req.body, null);
+        const created = await insertTask(client, task, null);
         await client.query("COMMIT");
         res.status(201).json(created);
     } catch (error) {
