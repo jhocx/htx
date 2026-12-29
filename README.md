@@ -76,7 +76,7 @@ Frontend also shows only developers who have every skill a task requires, even i
 #### Subtasks
 
 Subtasks are stored in the same `tasks` table with a non-null `parent_task_id` pointing to the parent.
-They have the same properites and can be nested to any depth. 
+They have the same properties and can be nested to any depth. 
 The backend only allows a task to be set to Done if all its subtasks are Done.
 
 #### Skill identification (LLM)
