@@ -1,0 +1,64 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 {
+  text-align: left;
+}
+
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 1px solid #ddd;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+
+select {
+  width: 100%;
+  padding: 6px;
+}
+
+nav {
+  display: flex;
+  gap: 16px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 24px 0;
+}
+
+nav a.active {
+  font-weight: bold;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+}
+
+fieldset label {
+  display: block;
+  padding: 4px 0;
+}
+
+input[type="text"] {
+  padding: 8px;
+}
