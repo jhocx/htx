@@ -117,18 +117,19 @@ app.patch("/tasks/:id", async (req, res) => {
         return;
     }
 
+    // Validate status or assignee is present
     if (status === undefined && assignee_name === undefined) {
         res.status(400).json({error: "Status or assignee or both is required."});
         return;        
     }
 
-    // Validate status
+    // Validate status if present
     if (status !== undefined && !["To-do", "In Progress", "Done"].includes(status)) {
         res.status(400).json({error: "Status must be one of 'To-do', 'In Progress', 'Done'."});
         return;
     }
 
-    // Validate assignee_name
+    // Validate assignee_name if present
     if (assignee_name !== undefined && assignee_name !== null && typeof assignee_name !== "string") {
         res.status(400).json({error: "Assignee must be null or a name."});
         return;
@@ -170,6 +171,7 @@ app.patch("/tasks/:id", async (req, res) => {
             WHERE ts.task_id = $1`, [taskId]
         );
 
+        // Get the list of skill_id from task_skills that are not found in developer_skill_ids
         const missing = task_skills.rows.filter((skill) => !developer_skill_ids.includes(skill.id));
         
         if (missing.length > 0) {
