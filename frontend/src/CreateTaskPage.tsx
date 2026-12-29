@@ -5,7 +5,7 @@ import NewTask from "./NewTask";
 
 export default function CreateTaskPage() {
   const navigate = useNavigate();
-  // The tasks retrieved
+  // The task being created, including subtasks
   const [task, setTask] = useState(emptyTask);
   // The skills retrieved
   const [allSkills, setAllSkills] = useState<Skill[]>([]);

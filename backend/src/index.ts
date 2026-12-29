@@ -73,7 +73,7 @@ async function insertTask(client: PoolClient, task: NewTask, parent_task_id: num
 
     const saved = result.rows[0];
 
-    // Insert into tasks_skills the all the skills for each task
+    // Insert into tasks_skills all the skills for each task
     // Map pulls out the skill ids and unnest turns the lists into rows.
     await client.query(
         `INSERT INTO tasks_skills (task_id, skill_id)

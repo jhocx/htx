@@ -73,6 +73,17 @@ I did not include state management and UI component library as React's built-in 
 Backend API enforces that an assignee has every skill a task requires.\
 Frontend also shows only developers who have every skill a task requires, even if it is not strictly necessary. This is for a better user experience on the frontend.
 
+#### Subtasks
+
+Subtasks are stored in the same `tasks` table with a non-null `parent_task_id` pointing to the parent.
+They have the same properites and can be nested to any depth. 
+The backend only allows a task to be set to Done if all its subtasks are Done.
+
+#### Skill identification (LLM)
+
+The LLM is called for each task created without skills. It is provided with, and can only choose from, the current skills from the database. 
+If it fails, the task is not saved.
+
 ## Known limitations
 
 1. A subtask's status can be reopened from Done after its parent has already been set to Done. 
