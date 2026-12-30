@@ -199,6 +199,19 @@ app.patch("/tasks/:id", async (req, res) => {
         }
     }
 
+    // Optional enhancement: A subtask cannot be reopened while its parent is "Done"
+    if (status !== undefined && status !== "Done") {
+        const parents_with_status_done = await pool.query(
+            `SELECT parent.title FROM tasks child JOIN tasks parent ON child.parent_task_id = parent.id
+            WHERE child.id = $1 AND parent.status = 'Done'`, [taskId]
+        );
+
+        if (parents_with_status_done.rows.length > 0) {
+            res.status(400).json({error: "Reopen the parent task first: " + parents_with_status_done.rows[0].title});
+            return;
+        }
+    }
+
     // Validate assignee_name if present
     if (assignee_name !== undefined && assignee_name !== null && typeof assignee_name !== "string") {
         res.status(400).json({error: "Assignee must be null or a name."});

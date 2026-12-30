@@ -5,7 +5,35 @@ Built with PostgreSQL, Express, React and TypeScript.
 
 ## Set Up
 
-Task 5 needs a Gemini API key. Add it to `backend/env` as `GEMINI_API_KEY`.
+Ports 3000 and 8080 must be free.
+
+Requires Docker Desktop, run it.
+
+Run these commands from the project's top folder.
+
+1. Create the settings file:
+    ```bash
+    cp .env.example .env
+    ```
+
+2. Get a free Gemini API key from https://aistudio.google.com/apikey and add it to `.env`:
+    ```
+    GEMINI_API_KEY=<your-key-here>
+    ```
+
+3. Start the app:
+    ```base
+    docker compose up --build
+    ```
+
+    The first run might take a few minutes as the tables and seed data are created automatically. 
+
+4. Open http://localhost:8080.
+    
+    Press Ctrl+C to stop the app. To also delete its data and start fresh: 
+    ```bash
+    docker compose down -v
+    ```
 
 ## API
 
@@ -41,8 +69,17 @@ The backend APIs run on http://localhost:3000.
 | `typescript`, `@types/*` (dev) | TypeScript is required by the task. |
 | `eslint` and plugins (dev) | Finds likely mistakes including misuse of React hooks. |
 
-
 I did not include state management and UI component library as React's built-in state and a small stylesheet are sufficient for the task's requirements of 2 pages. 
+
+### Docker Images
+
+| Image | Justification |
+| --- | --- |
+| `postgres:15-alpine` | PostgreSQL is required by the task. |
+| `node:24-alpine` | Runs the backend and builds the frontend. Node.js 22 or later is needed by the Gemini library. |
+| `nginx:alpine` | Serves the built frontend and forwards `/api` requests to the backend, so the browser only talks to one address and CORS setup is not needed. |
+
+The Alpine versions are used because they are smaller.
 
 ## Assumptions
 
@@ -70,20 +107,27 @@ I did not include state management and UI component library as React's built-in 
 
 #### Skill checking
 
-Backend API enforces that an assignee has every skill a task requires.\
-Frontend also shows only developers who have every skill a task requires, even if it is not strictly necessary. This is for a better user experience on the frontend.
+- Backend API enforces that an assignee has every skill a task requires.
+- Frontend also shows only developers who have every skill a task requires, even if it is not strictly necessary. This is for a better user experience on the frontend.
 
 #### Subtasks
 
-Subtasks are stored in the same `tasks` table with a non-null `parent_task_id` pointing to the parent.
-They have the same properties and can be nested to any depth. 
-The backend only allows a task to be set to Done if all its subtasks are Done.
+- Subtasks are stored in the same `tasks` table with a non-null `parent_task_id` pointing to the parent.
+- They have the same properties and can be nested to any depth. 
+- The backend only allows a task to be set to Done if all its subtasks are Done.
+- A subtask cannot be reopened while its parent is Done. The parent must be reopened first.
 
 #### Skill identification (LLM)
 
 The LLM is called for each task created without skills. It is provided with, and can only choose from, the current skills from the database. 
 If it fails, the task is not saved.
 
+### Containerisation
+
+- The database, backend and frontend each run in their own container, started together with Docker Compose. 
+- The backend waits until the database is ready. The tables and seed data are created automatically the first time the database starts, and the data is kept in a volume between restarts.
+- The Gemini API key is passed in from .env when the app starts, so it is never stored in an image or in the repo.
+
 ## Known limitations
 
-1. A subtask's status can be reopened from Done after its parent has already been set to Done. 
+~~1. A subtask's status can be reopened from Done after its parent has already been set to Done.~~ (Fixed: the parent must be reopened first.)
