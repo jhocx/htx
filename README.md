@@ -18,15 +18,15 @@ Run these commands from the project's top folder.
 
 2. Get a free Gemini API key from https://aistudio.google.com/apikey and add it to `.env`:
     ```
-    GEMINI_API_KEY=<your-key-here>
+    GEMINI_API_KEY=your-key-here
     ```
 
 3. Start the app:
-    ```base
+    ```bash
     docker compose up --build
     ```
 
-    The first run might take a few minutes as the tables and seed data are created automatically. 
+    The first run might take a few minutes to download and build. The tables and seed data are created automatically. 
 
 4. Open http://localhost:8080.
     
@@ -55,7 +55,7 @@ The backend APIs run on http://localhost:3000.
 | --- | --- |
 | `express` | Handles routing and JSON requests. It is small which suits our API with 5 endpoints |
 | `pg` | Connect to PostgreSQL. I wrote plain SQL instead of using an ORM as there are only a few queries. Queries use parameters to prevent SQL injection. |
-| `@google/genai` | Gemini LLM provider, recommended for use in Task 5. |
+| `@google/genai` | Gemini LLM provider, recommended for use in Part 5. |
 | `typescript`, `@types/*` (dev) | TypeScript is required by the task. |
 | `tsx` (dev) | Runs the backend without a separate build step. |
 
